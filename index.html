@@ -1067,7 +1067,7 @@ function txt(val,on,opts={}){
   on=fromField(on);
   const i=el("input",{type:opts.type||"text", value:val||"", placeholder:opts.ph||"",
     step:opts.type==="number"?"any":null, disabled:RO()});
-  if(opts.type==="date") return dateBox(val,on);
+  if(opts.type==="date") return dateBox(val,on,opts.auto);
   if(opts.type==="time"){
     /* באייפד גלגלת השעה/התאריך שולחת change בכל סיבוב. שמירה בכל סיבוב בונה את המסך מחדש
        וחלונית הגלגלת קופצת — לכן הערך נשמר רק כשהחלונית נסגרת */
@@ -1090,9 +1090,28 @@ const fullDate=v=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||""); return m?`$
 const isoOf=(y,m,d)=>`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
 const localToday=()=>{ const n=new Date(); return isoOf(n.getFullYear(),n.getMonth(),n.getDate()); };
 const MONTHS=["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
-function dateBox(val,on){
+/* ברירת מחדל — תאריך יום העבודה (דני, 02.12.2026): שדה תאריך ריק ברשומה פתוחה לעריכה מקבל את התאריך של היום
+   כשהלשונית שלו מוצגת (בגז — יום ההתקנה ויום הדיגום שונים). המילוי לא נרשם בתיעוד השינויים,
+   וגם השינוי הראשון ממנו לא (S.autoD — כמו שאר ברירות המחדל). אחסון לפני מסירה — לא ממולא: ממלאים רק אם אוחסן */
+let dateFills=[];
+function flushDateFills(){
+  const list=dateFills; dateFills=[];
+  if(!list.length || RO()) return;
+  const t=localToday(); S.autoD=S.autoD||[];
+  suppress=true;
+  try{ for(const {on,key} of list){ on(t); if(!S.autoD.includes(key)) S.autoD.push(key); } }
+  finally{ suppress=false; }
+  save(); render();
+}
+function dateBox(val,on,key){
+  if(key && !val && !RO()){ if(!dateFills.length) setTimeout(flushDateFills,0); dateFills.push({on,key}); }
   const b=el("button",{type:"button",class:"datebox",disabled:RO()},val?fullDate(val):"בחירת תאריך");
-  b.addEventListener("click",()=>datePick(val||"",v=>{ if(v!==(val||"")) on(v); }));
+  b.addEventListener("click",()=>datePick(val||"",v=>{
+    if(v===(val||"")) return;
+    const quiet=key && (S.autoD||[]).includes(key);
+    if(quiet){ S.autoD=S.autoD.filter(x=>x!==key); suppress=true; }
+    try{ on(v); } finally{ if(quiet) suppress=false; }
+  }));
   return b;
 }
 function datePick(val,onPick){
@@ -1198,7 +1217,7 @@ function viewDay(){
     el("div",{class:"grid"},
       field("אתר", txt(h.site,x=>setHead("site",x,"אתר"),{ph:"שם האתר"})),
       field("כתובת", txt(h.address,x=>setHead("address",x,"כתובת"))),
-      field("תאריך", txt(h.date,x=>setHead("date",x,"תאריך"),{type:"date"})),
+      field("תאריך", txt(h.date,x=>setHead("date",x,"תאריך"),{type:"date",auto:"head.date"})),
       field("אות היום", sel(h.dayLetter,DAYS,x=>setHead("dayLetter",x,"אות היום")),"יום ראשון A, שני B"),
       field("לקוח", txt(h.client,x=>setHead("client",x,"לקוח"))),
       field("נציג הלקוח", txt(h.clientRep,x=>setHead("clientRep",x,"נציג הלקוח"))),
@@ -1376,7 +1395,7 @@ function viewInst(){
     el("h2",{},"יום ההתקנה"),
     el("div",{class:"sub"},"טופס 59.1 — התקנת צנרת לדיגום גז קרקע אקטיבי, בארות קבועות"),
     el("div",{class:"grid"},
-      field("תאריך", txt(o.date,gsub("inst","date",pre+"תאריך"),{type:"date"})),
+      field("תאריך", txt(o.date,gsub("inst","date",pre+"תאריך"),{type:"date",auto:"inst.date"})),
       field("שם הדוגם", sel(o.s1,INSTALLERS,gsub("inst","s1",pre+"שם הדוגם"))),
       field("שיטת קידוח", sel(o.method,GAS_METHODS.concat([OTHER]),gsub("inst","method",pre+"שיטת קידוח"))),
       o.method===OTHER ? field("פירוט שיטת הקידוח", txt(o.methodOther,gsub("inst","methodOther",pre+"פירוט שיטת קידוח"),{ph:"מילוי חופשי"})) : null,
@@ -1474,10 +1493,10 @@ function viewSamp(){
     el("div",{class:"note warn",style:"margin:0 0 14px"},
       el("b",{},"גשם: "),"אחרי גשם של 12 מ״מ ומעלה ב-24 שעות ממתינים 5 ימים לפני הדיגום."),
     el("div",{class:"grid"},
-      field("תאריך הדיגום", txt(o.date,gsub("samp","date",pre+"תאריך הדיגום"),{type:"date"})),
+      field("תאריך הדיגום", txt(o.date,gsub("samp","date",pre+"תאריך הדיגום"),{type:"date",auto:"samp.date"})),
       field("שם הדוגם", sel(o.s1,SAMPLERS,gsub("samp","s1",pre+"שם הדוגם"))),
       manual
-        ? field("תאריך ההתקנה", txt(o.instDate,gsub("samp","instDate",pre+"תאריך ההתקנה"),{type:"date"}))
+        ? field("תאריך ההתקנה", txt(o.instDate,gsub("samp","instDate",pre+"תאריך ההתקנה"),{type:"date",auto:"samp.instDate"}))
         : fixedField("תאריך ההתקנה", fmtDate(i.date), "מיום ההתקנה"),
       manual
         ? field("סוג וקוטר הצנרת", txt(o.tube,gsub("samp","tube",pre+"סוג וקוטר הצנרת"),{ph:"טפלון 1/4 אינץ׳"}))
@@ -1486,7 +1505,7 @@ function viewSamp(){
         "לכל הבארות. באר שונה — בוחרים בשורה שלה. 3 עד עומק 1.5 מ׳, 5 בבאר עמוקה יותר — סעיף 9.8.4.2"),
       field("ספק הקניסטר", sel(o.canSupplier,LABS.concat([OTHER]),gsub("samp","canSupplier",pre+"ספק הקניסטר"))),
       o.canSupplier===OTHER ? field("ספק הקניסטר — שם", txt(o.canSupplierOther,gsub("samp","canSupplierOther",pre+"ספק הקניסטר — שם"),{ph:"שם הספק"})) : null,
-      field("תאריך אספקה", txt(o.canDate,gsub("samp","canDate",pre+"תאריך אספקת הקניסטרים"),{type:"date"})),
+      field("תאריך אספקה", txt(o.canDate,gsub("samp","canDate",pre+"תאריך אספקת הקניסטרים"),{type:"date",auto:"samp.canDate"})),
       ...gasInstrument("samp",pre)),
     el("div",{class:"f",style:"margin-top:16px"},el("label",{},"מזג האוויר · בחירה מרובה"),
       multi(o.weather,WEATHER,gsub("samp","weather",pre+"מזג האוויר"))),
@@ -2487,7 +2506,7 @@ function handCards(kind){
         : "ייתכן שהמסירה תתבצע על ידי הפקידה במשרד לשליח המעבדה"),
       el("div",{class:"grid"},
         fld("נמסר ע״י","byName","נמסר ע״י",{ph:"שם מלא"}),
-        fld("תאריך","byDate","תאריך מסירה",{type:"date"}),
+        fld("תאריך","byDate","תאריך מסירה",{type:"date",auto:H.key+"byDate"}),
         fld("שעה","byTime","שעת מסירה",{type:"time"})),
       el("div",{style:"margin-top:14px;max-width:420px"}, pad(H.by,split?"חתימת המוסר — פיצול":"חתימת המוסר",S.sigs))),
     el("div",{class:"card"},
@@ -2498,7 +2517,7 @@ function handCards(kind){
       el("div",{class:"grid"},
         labPicker(H.labKey,H.labLabel),
         fld("התקבל במעבדה ע״י","labName","התקבל במעבדה ע״י",{ph:"שם נציג המעבדה"}),
-        fld("תאריך","labDate","תאריך קבלה",{type:"date"}),
+        fld("תאריך","labDate","תאריך קבלה",{type:"date",auto:H.key+"labDate"}),
         fld("שעה","labTime","שעת קבלה",{type:"time"})),
       el("div",{style:"margin-top:14px;max-width:420px"},
         pad(H.lab,split?"חתימת נציג מעבדת הפיצול":"חתימת נציג המעבדה",S.sigs)))];
