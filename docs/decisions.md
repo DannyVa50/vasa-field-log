@@ -2,6 +2,13 @@
 
 Product and technical decisions, newest first. "Danny" means the owner's decision; the rest are engineering choices made within his requirements. Before reversing anything here, ask.
 
+## 02.12.2026 — Own date picker; installers; logo on photos
+
+- **Own calendar for every date field (Danny's bug report):** the iPad's native picker still opened months back after the 26.11 fix (soil one month, gas three). Date fields are now a button that opens the app's own month calendar on the stored date, or on today (local date) when empty. The value is still stored as YYYY-MM-DD and saved only when a day is picked; outputs for existing records are byte-identical. Not tested on an iPad.
+- **Installers (Danny):** Kfir Shtubi and Yehuda Segal are added to the installer list (`INSTALLERS`) used only for the installation day's sampler; soil and gas sampling lists are unchanged.
+- **Logo on field photos (Danny):** the company logo (downscaled from `icons/source-logo.png`, embedded) in the top-right corner on a translucent white box, 12% of the short side; the caption moved to the bottom-left. New photos only; measured 225 / 250 KB on real photos.
+- **Not released:** external GPS receiver switch + coordinate source (branch `gps-receiver`), Danny: decide later.
+
 ## 26.11.2026 — Full review: fixes
 
 An independent code review of 23–26.11 changes plus end-to-end runs (upgrade from the 23.11 version, reload, real GPS dialog, locked record, installation export → import) found and fixed:
