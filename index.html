@@ -85,6 +85,15 @@ section[hidden]{display:none!important}
 }
 .f textarea{min-height:64px; resize:vertical}
 .f input:disabled,.f select:disabled,.f textarea:disabled{opacity:.6}
+.datebox{background:var(--surface); border:1.5px solid var(--line); border-radius:8px; padding:9px 10px; font-size:16px;
+  width:100%; min-width:0; min-height:44px; text-align:start; cursor:pointer; direction:ltr; unicode-bidi:plaintext}
+.datebox:disabled{opacity:.6; cursor:default}
+td .datebox{padding:6px 3px; font-size:13px; min-height:38px}
+.cal{display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin:10px 0}
+.cal b{font-size:12px; text-align:center; color:var(--muted)}
+.cal button{min-height:42px; border:1.5px solid var(--line-2); background:var(--surface); border-radius:8px; font-size:15px; cursor:pointer}
+.cal button.today{border-color:var(--accent); font-weight:700}
+.cal button[aria-pressed="true"]{background:var(--accent); color:#fff; border-color:var(--accent)}
 .f .hint{font-size:12px; color:var(--muted)}
 .chips{display:flex; flex-wrap:wrap; gap:8px}
 .chip{border:1.5px solid var(--line); background:var(--surface); border-radius:999px; padding:8px 14px; font-size:14px; font-weight:500; cursor:pointer; min-height:42px}
@@ -252,6 +261,8 @@ async function useCap(name){
 
 /* ============ reference data — הנחיות למילוי שדות ============ */
 const SAMPLERS = ["ענב אורן","אורן פלדמן","ראמי גאנם","עמית אורן","דני וזה"];
+/* מתקיני בארות גז קרקע — רק בשם הדוגם ביום ההתקנה, לא דוגמי קרקע ולא דוגמי גז (דני, 02.12.2026) */
+const INSTALLERS = SAMPLERS.concat(["כפיר שטובי","יהודה סגל"]);
 /* 590-914791 — המספר הסידורי כפי שעל המכשיר ("SN:" לפניו). "SM590-914791" היה שגוי (ענב, 19.11.2026);
    ברשומות ישנות הוא נשאר כפי שנרשם — ראה sel() */
 const PIDS     = ["XT-103253","XT-103411","XT-100270","T-118415","07-0127","590-914791"];
@@ -1056,20 +1067,13 @@ function txt(val,on,opts={}){
   on=fromField(on);
   const i=el("input",{type:opts.type||"text", value:val||"", placeholder:opts.ph||"",
     step:opts.type==="number"?"any":null, disabled:RO()});
-  if(opts.type==="time"||opts.type==="date"){
+  if(opts.type==="date") return dateBox(val,on);
+  if(opts.type==="time"){
     /* באייפד גלגלת השעה/התאריך שולחת change בכל סיבוב. שמירה בכל סיבוב בונה את המסך מחדש
        וחלונית הגלגלת קופצת — לכן הערך נשמר רק כשהחלונית נסגרת */
-    let dirty=false, pre=false;
-    /* לוח שנה ריק נפתח באייפד על חודש אחר (דני, 26.11.2026: "נפתח באוגוסט") — שדה תאריך ריק מקבל את התאריך של היום
-       ברגע שנוגעים בו, לפני שהלוח נפתח. סגירה בלי שינוי משאירה את היום — כמו שעה, שהאייפד ממלא מעצמו */
-    if(opts.type==="date"){
-      const today=()=>{ if(!i.value && !i.disabled){ i.value=todayISO(); pre=true;
-        /* נגיעה בזמן גלילה לא פותחת את הלוח — מחזירים לריק, כדי שלא יוצג תאריך שלא נשמר */
-        setTimeout(()=>{ if(pre && document.activeElement!==i){ pre=false; i.value=""; } },800); } };
-      i.addEventListener("touchstart",today,{passive:true}); i.addEventListener("mousedown",today); i.addEventListener("focus",today);
-    }
+    let dirty=false;
     i.addEventListener("change",()=>{ if(document.activeElement===i) dirty=true; else on(i.value); });
-    i.addEventListener("blur",()=>{ if(dirty){ dirty=false; pre=false; on(i.value); } else if(pre){ pre=false; if(i.value) on(i.value); } });
+    i.addEventListener("blur",()=>{ if(dirty){ dirty=false; on(i.value); } });
   } else if(opts.type==="number"){
     /* ".5" נשמר כ-"0.5" (ענב, 19.11.2026) */
     /* neg — לחץ קניסטר (ואקום): הדוגם מקליד בלי מינוס, והערך נשמר ומוצג שלילי (דני, 26.11.2026) */
@@ -1078,6 +1082,45 @@ function txt(val,on,opts={}){
       i.value=v; on(v); });
   } else i.addEventListener("change",()=>on(i.value));
   return i;
+}
+/* תאריך — לוח שנה של האפליקציה במקום לוח האייפד. לוח האייפד נפתח חודשים אחורה גם אחרי תיקון 26.11
+   (דני, 02.12.2026: קרקע — חודש אחורה, גז — 3 חודשים). הלוח נפתח על התאריך הרשום, ואם אין — על היום.
+   הערך נשמר כמו קודם (YYYY-MM-DD), ונשמר רק כשבוחרים יום */
+const fullDate=v=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||""); return m?`${m[3]}.${m[2]}.${m[1]}`:(v||""); };
+const isoOf=(y,m,d)=>`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+const localToday=()=>{ const n=new Date(); return isoOf(n.getFullYear(),n.getMonth(),n.getDate()); };
+const MONTHS=["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
+function dateBox(val,on){
+  const b=el("button",{type:"button",class:"datebox",disabled:RO()},val?fullDate(val):"בחירת תאריך");
+  b.addEventListener("click",()=>datePick(val||"",v=>{ if(v!==(val||"")) on(v); }));
+  return b;
+}
+function datePick(val,onPick){
+  const t=localToday(), start=/^\d{4}-\d{2}-\d{2}$/.test(val)?val:t;
+  let y=+start.slice(0,4), mo=+start.slice(5,7)-1;
+  const card=el("div",{class:"card"}), m=el("div",{class:"modal",role:"dialog","aria-modal":"true"},card);
+  const pick=v=>{ m.remove(); onPick(v); };
+  const draw=()=>{
+    card.textContent="";
+    const grid=el("div",{class:"cal"},...["א","ב","ג","ד","ה","ו","ש"].map(d=>el("b",{},d)));
+    const first=new Date(y,mo,1).getDay(), days=new Date(y,mo+1,0).getDate();
+    for(let k=0;k<first;k++) grid.append(el("span",{}));
+    for(let d=1;d<=days;d++){ const v=isoOf(y,mo,d);
+      grid.append(el("button",{type:"button",class:v===t?"today":"","aria-pressed":String(v===val),onclick:()=>pick(v)},String(d))); }
+    const step=n=>{ mo+=n; if(mo<0){mo=11;y--;} if(mo>11){mo=0;y++;} draw(); };
+    card.append(el("div",{class:"bar",style:"margin:0"},
+        el("button",{class:"btn ghost sm",type:"button","aria-label":"החודש הקודם",onclick:()=>step(-1)},"→"),
+        el("span",{class:"spacer"}), el("h2",{style:"margin:0"},`${MONTHS[mo]} ${y}`), el("span",{class:"spacer"}),
+        el("button",{class:"btn ghost sm",type:"button","aria-label":"החודש הבא",onclick:()=>step(1)},"←")),
+      grid,
+      el("div",{class:"bar"},
+        el("button",{class:"btn",type:"button",onclick:()=>pick(t)},"היום"),
+        val?el("button",{class:"btn ghost",type:"button",onclick:()=>pick("")},"ניקוי"):null,
+        el("span",{class:"spacer"}),
+        el("button",{class:"btn ghost",type:"button",onclick:()=>m.remove()},"ביטול")));
+  };
+  m.addEventListener("click",e=>{ if(e.target===m) m.remove(); });
+  draw(); document.body.append(m);
 }
 function area(val,on){
   on=fromField(on);
@@ -1334,7 +1377,7 @@ function viewInst(){
     el("div",{class:"sub"},"טופס 59.1 — התקנת צנרת לדיגום גז קרקע אקטיבי, בארות קבועות"),
     el("div",{class:"grid"},
       field("תאריך", txt(o.date,gsub("inst","date",pre+"תאריך"),{type:"date"})),
-      field("שם הדוגם", sel(o.s1,SAMPLERS,gsub("inst","s1",pre+"שם הדוגם"))),
+      field("שם הדוגם", sel(o.s1,INSTALLERS,gsub("inst","s1",pre+"שם הדוגם"))),
       field("שיטת קידוח", sel(o.method,GAS_METHODS.concat([OTHER]),gsub("inst","method",pre+"שיטת קידוח"))),
       o.method===OTHER ? field("פירוט שיטת הקידוח", txt(o.methodOther,gsub("inst","methodOther",pre+"פירוט שיטת קידוח"),{ph:"מילוי חופשי"})) : null,
       field("קוטר קידוח", sel(o.boreDia,BORE_DIA,gsub("inst","boreDia",pre+"קוטר קידוח")),
