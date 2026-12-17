@@ -2,6 +2,10 @@
 
 Product and technical decisions, newest first. "Danny" means the owner's decision; the rest are engineering choices made within his requirements. Before reversing anything here, ask.
 
+## 17.12.2026 — Soil mail wording
+
+- **Sample counts in the soil end-of-day email (Danny):** "34 ביומן השדה, 19 לביצוע אנליזות במעבדה ראשית ו- 2 דגימות לפיצול" (split part only when there are splits). Gas mail unchanged.
+
 ## 02.12.2026 — Own date picker; installers; logo on photos
 
 - **Own calendar for every date field (Danny's bug report):** the iPad's native picker still opened months back after the 26.11 fix (soil one month, gas three). Date fields are now a button that opens the app's own month calendar on the stored date, or on today (local date) when empty. The value is still stored as YYYY-MM-DD and saved only when a day is picked; outputs for existing records are byte-identical. Not tested on an iPad.
