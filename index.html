@@ -3718,7 +3718,8 @@ function mailText(names){
   const h=S.head, site=(h.site||"").trim()||"ללא שם אתר";
   const subject=`מסמכי שדה מיום דיגום ${fmtFull(h.date)} ${site}`;
   const nc=custodyRows(false).length, ns=custodyRows(true).length;
-  const counts=[`${meta(S).n} ביומן השדה`, `${nc} למשמורת`, ns?`${ns} לפיצול`:""].filter(Boolean).join(", ");
+  /* ניסוח (דני, 17.12.2026): "34 ביומן השדה, 19 לביצוע אנליזות במעבדה ראשית ו- 2 דגימות לפיצול" */
+  const counts=`${meta(S).n} ביומן השדה, ${nc} לביצוע אנליזות במעבדה ראשית`+(ns?` ו- ${ns} דגימות לפיצול`:"");
   const facts=[["אתר",site],["כתובת",h.address],["תאריך",fmtFull(h.date)],["לקוח",h.client],
     ["דוגמים",[h.s1,h.s2].filter(Boolean).join(", ")],["דגימות",counts]]
     .filter(([,v])=>v&&String(v).trim()).map(([k,v])=>`${k}: ${v}`);
